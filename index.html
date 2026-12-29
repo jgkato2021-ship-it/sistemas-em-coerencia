@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistemas em Coerência — Controle Financeiro e Radar de Preços</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .glass-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Topo / Cabeçalho -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-extrabold flex items-center justify-center text-sm shadow">
+          SC
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Sistemas em Coerência</h1>
+          <p class="text-[11px] text-slate-300 leading-tight">Controle Financeiro & Radar de Preços</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnVozTopo" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-sm active:scale-95">
+          <span>🎙️</span>
+          <span>Ditar Lançamento</span>
+        </button>
+        <button id="btnExportarCsvTopo" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium text-xs sm:text-sm transition active:scale-95" title="Exportar backup CSV">
+          <span>⬇️</span>
+          <span class="hidden sm:inline">Exportar CSV</span>
+        </button>
+        <button id="btnLimparTudo" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-slate-200 transition active:scale-95" title="Limpar dados de exemplo / reiniciar">
+          🗑️
+        </button>
+      </div>
+    </div>
+
+    <!-- Navegação por abas -->
+    <nav class="bg-slate-100 border-b border-slate-200 text-slate-700">
+      <div class="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto py-1.5">
+        <button data-tab="dashboard" class="tab-btn tab-active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+          Visão Geral
+        </button>
+        <button data-tab="pesquisa" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap hover:bg-slate-200 transition">
+          Pesquisa & Radar
+        </button>
+        <button data-tab="historico" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap hover:bg-slate-200 transition">
+          Lançamentos & CSV
+        </button>
+        <button data-tab="meta" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap hover:bg-slate-200 transition">
+          Meta (Cofre)
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Aviso / Toast não bloqueante -->
+  <div id="toast" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 hidden">
+    <div id="toastBox" class="rounded-2xl px-4 py-3 text-sm font-medium shadow-xl border flex items-start gap-2.5">
+      <span id="toastIcon">ℹ️</span>
+      <span id="toastMsg" class="flex-1"></span>
+      <button type="button" onclick="fecharToast()" class="text-xs opacity-70 hover:opacity-100 font-bold px-1">✕</button>
+    </div>
+  </div>
+
+  <!-- Modal simples de confirmação (sem alert/confirm) -->
+  <div id="modalConfirm" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+      <h3 id="modalTitulo" class="text-base font-bold text-slate-900">Confirmar ação</h3>
+      <p id="modalTexto" class="text-sm text-slate-600 mt-1.5"></p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button id="modalCancelar" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+        <button id="modalConfirmar" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para escolher a forma de pagamento ao confirmar uma compra -->
+  <div id="modalPagamento" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Confirmar Compra</h3>
+        <p id="modalPagItem" class="text-xs text-slate-500 mt-1"></p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Como você vai pagar nesta loja?</label>
+        <select id="modalPagSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="Dinheiro / Pix">Dinheiro / Pix</option>
+          <option value="Cartão de Crédito">Cartão de Crédito</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="modalPagCancelar" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+        <button id="modalPagConfirmar" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- ABA 1: VISÃO GERAL (DASHBOARD) -->
+    <section id="tab-dashboard" class="tab-panel space-y-5">
+      <!-- Cards de resumo -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs font-medium text-slate-500">Renda Total do Mês</p>
+          <p id="cardRendaTotal" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">R$ 0,00</p>
+          <p id="cardRendaDetalhe" class="text-[11px] text-slate-400 mt-1">Salário + Extras</p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs font-medium text-slate-500">Despesas Fixas & Parcelas</p>
+          <p id="cardFixasTotal" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">R$ 0,00</p>
+          <p id="cardFixasDetalhe" class="text-[11px] text-slate-400 mt-1">0 contas cadastradas</p>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs font-medium text-slate-500">Compras Efetivadas</p>
+          <p id="cardComprasTotal" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">R$ 0,00</p>
+          <p id="cardComprasDetalhe" class="text-[11px] text-slate-400 mt-1">Dinheiro/Pix + Cartão</p>
+        </div>
+        <div class="rounded-2xl p-4 bg-slate-900 text-white shadow-lg border border-slate-800">
+          <p class="text-xs font-medium text-emerald-300">Sobra Real do Mês</p>
+          <p id="cardSobraReal" class="text-2xl font-extrabold mt-1">R$ 0,00</p>
+          <p id="cardSobraDetalhe" class="text-[11px] text-slate-300 mt-1">Livre para metas e reserva</p>
+        </div>
+      </div>
+
+      <!-- Card da Meta em destaque -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Cofre de Meta</span>
+            <span id="dashMetaStatus" class="text-xs font-semibold text-slate-500"></span>
+          </div>
+          <h2 id="dashMetaNome" class="text-lg font-bold text-slate-900 mt-1.5">Viagem em 3 meses</h2>
+          <p id="dashMetaResumo" class="text-xs sm:text-sm text-slate-600 mt-0.5">Alvo: R$ 0,00 • Prazo: 3 meses</p>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mt-3">
+            <div id="dashMetaBarra" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+        <button type="button" onclick="mudarAba('meta')" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition active:scale-95">
+          Alterar meta
+        </button>
+      </div>
+
+      <!-- Grade principal: Renda + Fatura do Cartão | Despesas Fixas -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Coluna esquerda: Renda & Fatura do Cartão -->
+        <div class="space-y-5">
+          <!-- Salário e Extras -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <h2 class="text-base font-bold text-slate-900 mb-3">Salário / Renda Mensal e Extras</h2>
+            <form id="formRenda" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Salário Mensal (R$)</label>
+                  <input id="inputSalario" type="number" step="0.01" min="0" placeholder="Ex.: 3500" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Rendas Extras (R$)</label>
+                  <input id="inputExtras" type="number" step="0.01" min="0" placeholder="Ex.: 450" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+              <button type="submit" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+                Salvar Renda do Mês
+              </button>
+            </form>
+          </div>
+
+          <!-- Fatura do Cartão (Mês Atual) + Termômetro % -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Fatura do Cartão (Mês Atual)</h2>
+                <p class="text-xs text-slate-500">Controle enxuto do peso do crédito sobre a sua renda total.</p>
+              </div>
+              <span id="badgeCartaoPct" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">0%</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Valor da Fatura (R$)</label>
+                <input id="inputFaturaCartao" type="number" step="0.01" min="0" placeholder="Ex.: 950" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <button id="btnSalvarFatura" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+                Atualizar Fatura
+              </button>
+            </div>
+
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input id="chkDescontarFatura" type="checkbox" class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+              <span class="text-xs text-slate-700 leading-relaxed">
+                <strong>Descontar esta fatura da minha Sobra Real.</strong><br />
+                <span class="text-slate-500">Sem dupla contagem: compras efetivadas como <em>Cartão de Crédito</em> ficam no histórico e CSV, mas não são descontadas duas vezes.</span>
+              </span>
+            </label>
+
+            <!-- Termômetro de comprometimento -->
+            <div class="space-y-1.5 pt-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-semibold text-slate-600">Comprometimento da Renda (Salário + Extras)</span>
+                <span id="txtCartaoStatus" class="font-bold text-slate-500">Sem fatura</span>
+              </div>
+              <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                <div id="barraCartaoPct" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+              </div>
+              <p class="text-[11px] text-slate-400">Verde: até 30% • Âmbar: de 30% a 50% • Vermelho: acima de 50%</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Coluna direita: Despesas Fixas e Parcelamentos -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Despesas Fixas e Parcelamentos</h2>
+              <p class="text-xs text-slate-500">Contas contínuas (Parc. vazio) ou parceladas (ex.: geladeira 10x).</p>
+            </div>
+            <button id="btnVozFixa" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition">
+              <span>🎙️</span>
+              <span>Ditar fixa</span>
+            </button>
+          </div>
+
+          <form id="formFixa" class="grid grid-cols-12 gap-2 mb-4">
+            <input id="fixaNome" type="text" required placeholder="Ex.: Internet ou Geladeira" class="col-span-12 sm:col-span-5 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input id="fixaValor" type="number" step="0.01" min="0.01" required placeholder="Valor/mês" class="col-span-6 sm:col-span-3 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input id="fixaParcelas" type="number" min="1" max="120" placeholder="Parc." title="Opcional: quantidade de parcelas" class="col-span-3 sm:col-span-2 rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button type="submit" class="col-span-3 sm:col-span-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+              + Add
+            </button>
+          </form>
+
+          <div id="listaFixas" class="space-y-2 flex-1 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: PESQUISA & RADAR (COM PADRONIZAÇÃO POR SETOR) -->
+    <section id="tab-pesquisa" class="tab-panel hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Novo Registro Padronizado (Pesquisa ou Compra)</h2>
+            <p class="text-xs text-slate-500">Fórmula: <strong>Item base + Medida/Dimensão/Peso + Marca/Especificação</strong> para comparar maçã com maçã.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">Padronização ativa</span>
+        </div>
+
+        <form id="formLancamento" class="space-y-4">
+          <!-- Status & Setor -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Registro</label>
+              <select id="lancStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="pesquisa">Pesquisa / Cotação (não mexe no saldo)</option>
+                <option value="compra">Compra Efetivada (entra no mês)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Setor</label>
+              <select id="lancSetor" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="Supermercado">Supermercado</option>
+                <option value="Material de Construção">Material de Construção</option>
+                <option value="Móveis">Móveis</option>
+                <option value="Farmácia / Saúde">Farmácia / Saúde</option>
+                <option value="Outros">Outros</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Forma de Pagamento</label>
+              <select id="lancPagamento" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="Dinheiro / Pix">Dinheiro / Pix</option>
+                <option value="Cartão de Crédito">Cartão de Crédito</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 3 Campos Padronizados -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">1. Item Base <span class="text-rose-500">*</span></label>
+                <input id="lancItemBase" type="text" required placeholder="Ex.: Arroz" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">2. Medida / Dimensão / Peso</label>
+                <input id="lancMedida" type="text" placeholder="Ex.: 5 kg" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">3. Marca / Especificação</label>
+                <input id="lancMarca" type="text" placeholder="Ex.: Tio João" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+              <div class="text-slate-600">
+                <span class="font-semibold">Nome padronizado:</span>
+                <span id="previewNomePadrao" class="ml-1 px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-900 font-semibold">—</span>
+              </div>
+              <span id="dicaSetor" class="text-[11px] text-slate-500"></span>
+            </div>
+          </div>
+
+          <!-- Loja, Bairro, Preço e Qualidade -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Loja / Rede <span class="text-rose-500">*</span></label>
+              <input id="lancLoja" type="text" required placeholder="Ex.: Atacadão" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Bairro / Unidade</label>
+              <input id="lancBairro" type="text" placeholder="Ex.: Jardim Jalisco, Centro" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Preço (R$) <span class="text-rose-500">*</span></label>
+              <input id="lancPreco" type="number" step="0.01" min="0.01" required placeholder="Ex.: 29,90" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Qualidade (1 a 5)</label>
+              <select id="lancQualidade" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="5">5 — Excelente</option>
+                <option value="4" selected>4 — Boa</option>
+                <option value="3">3 — Regular</option>
+                <option value="2">2 — Baixa</option>
+                <option value="1">1 — Muito baixa</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-sm">
+              Salvar Registro
+            </button>
+            <button type="reset" id="btnLimparForm" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">
+              Limpar Campos
+            </button>
+          </div>
+        </form>
+
+        <!-- Recurso opcional: Colar texto do Google Lens / Câmera -->
+        <div class="mt-4 pt-4 border-t border-slate-200">
+          <details class="group">
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-emerald-700 transition">
+              <span class="flex items-center gap-2">
+                <span>📷</span>
+                <span>Recurso opcional: Colar texto da foto (Google Lens / Câmera)</span>
+              </span>
+              <span class="text-slate-400 group-open:rotate-180 transition-transform text-xs">▼</span>
+            </summary>
+            <div class="mt-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <p class="text-[11px] text-slate-600 leading-relaxed">
+                Tirou foto do cupom ou etiqueta? Copie o texto pelo <strong>Google Lens / câmera do celular</strong> (pode ser a nota inteira com vários itens!) e cole abaixo. O app separa cada linha com preço para você revisar e salvar tudo de uma vez.
+              </p>
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed">
+                <strong>Dica:</strong> antes de salvar todos, confira se o <strong>Setor</strong>, a <strong>Loja</strong>, o <strong>Bairro</strong> e a <strong>Forma de Pagamento</strong> acima estão preenchidos — eles serão aplicados a todos os itens marcados.
+              </div>
+              <textarea id="inputTextoLens" rows="5" placeholder="Cole aqui várias linhas da nota. Ex.:&#10;ARROZ TIO JOAO 5KG R$ 28,90&#10;FEIJAO CARIOCA 1KG 8,50&#10;CAFE PILAO 500G 19,99" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btnProcessarLens" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                  Separar itens da nota
+                </button>
+                <button type="button" id="btnLimparLens" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
+                  Limpar texto
+                </button>
+              </div>
+              <!-- Prévia dos itens detectados em lote -->
+              <div id="lensBatchContainer" class="hidden pt-2 border-t border-slate-200 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span id="lensBatchResumo" class="text-xs font-bold text-slate-800">0 itens encontrados</span>
+                  <button type="button" id="btnSalvarLensBatch" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-sm">
+                    Salvar selecionados
+                  </button>
+                </div>
+                <div id="lensBatchLista" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Comparador / Radar de Preços -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Radar de Preços (Comparador Automático)</h2>
+            <p class="text-xs text-slate-500">Agrupado pelo <strong>Nome Padronizado</strong> (Item + Medida + Marca) para evitar comparações falsas.</p>
+          </div>
+          <select id="filtroRadarSetor" class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white">
+            <option value="Todos">Todos os setores</option>
+            <option value="Supermercado">Supermercado</option>
+            <option value="Material de Construção">Material de Construção</option>
+            <option value="Móveis">Móveis</option>
+            <option value="Farmácia / Saúde">Farmácia / Saúde</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+
+        <div id="radarContainer" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ABA 3: HISTÓRICO & CSV -->
+    <section id="tab-historico" class="tab-panel hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Lançamentos & Exportação CSV</h2>
+            <p class="text-xs text-slate-500">Histórico completo com filtro por setor, status e backup compatível com Excel/Google Sheets.</p>
+          </div>
+          <button id="btnExportarCsvAba" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition">
+            ⬇️ Exportar CSV (.csv)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <select id="filtroHistSetor" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="Todos">Todos os setores</option>
+            <option value="Supermercado">Supermercado</option>
+            <option value="Material de Construção">Material de Construção</option>
+            <option value="Móveis">Móveis</option>
+            <option value="Farmácia / Saúde">Farmácia / Saúde</option>
+            <option value="Outros">Outros</option>
+          </select>
+          <select id="filtroHistStatus" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="Todos">Todos os status</option>
+            <option value="pesquisa">Pesquisa / Cotação</option>
+            <option value="compra">Compra Efetivada</option>
+          </select>
+          <input id="filtroHistBusca" type="text" placeholder="Buscar produto, marca, loja ou bairro..." class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead class="bg-slate-100 text-slate-600 font-semibold">
+              <tr>
+                <th class="px-3 py-2.5">Data</th>
+                <th class="px-3 py-2.5">Setor</th>
+                <th class="px-3 py-2.5">Produto Padronizado</th>
+                <th class="px-3 py-2.5">Loja / Bairro</th>
+                <th class="px-3 py-2.5">Pagamento</th>
+                <th class="px-3 py-2.5 text-right">Preço</th>
+                <th class="px-3 py-2.5 text-center">Status</th>
+                <th class="px-3 py-2.5 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaHistorico" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: META (COFRE) -->
+    <section id="tab-meta" class="tab-panel hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Cofre de Metas (100% Personalizável)</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Altere livremente seu objetivo — ex.: <em>Festa de 15 anos da filha</em>, <em>Reforma</em>, <em>Viagem</em> ou <em>Reserva de emergência</em>.</p>
+
+        <form id="formMeta" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Objetivo</label>
+            <input id="metaNome" type="text" required placeholder="Ex.: Festa de 15 anos da filha" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Valor Alvo (R$)</label>
+            <input id="metaValor" type="number" step="0.01" min="1" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Prazo (meses)</label>
+            <input id="metaPrazo" type="number" min="1" max="120" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Já guardado (R$)</label>
+            <input id="metaGuardado" type="number" step="0.01" min="0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+              Atualizar Meta
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div id="painelMetaCalculo" class="glass-card rounded-2xl p-4 sm:p-5 space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- Rodapé institucional -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 mt-8">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p><strong>Sistemas em Coerência</strong> — Seus dados ficam salvos apenas no seu aparelho (privacidade total).</p>
+      <p class="font-mono text-[11px] text-slate-400">sistemas_em_coerencia_comunidade</p>
+    </div>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'sistemas_em_coerencia_v3';
+
+    // Configuração de placeholders dinâmicos por setor (Item base + Medida + Marca/Especificação)
+    const SETOR_CONFIG = {
+      'Supermercado': {
+        item: 'Ex.: Arroz',
+        medida: 'Ex.: 5 kg',
+        marca: 'Ex.: Tio João',
+        dica: 'Dica: separe peso/volume e marca para comparar o mesmo pacote.'
+      },
+      'Material de Construção': {
+        item: 'Ex.: Metalon ou Cimento',
+        medida: 'Ex.: 20x50mm parede 3mm (6m) ou 50 kg',
+        marca: 'Ex.: Aço carbono ou Votoran CP II',
+        dica: 'Dica: informar espessura/bitola evita misturar peças de resistência diferente.'
+      },
+      'Móveis': {
+        item: 'Ex.: Sofá',
+        medida: 'Ex.: 3 lugares 2,10m',
+        marca: 'Ex.: Suede cinza',
+        dica: 'Dica: coloque lugares, medidas e material/tecido.'
+      },
+      'Farmácia / Saúde': {
+        item: 'Ex.: Vitamina D',
+        medida: 'Ex.: 2000 UI 60 cáps.',
+        marca: 'Ex.: Laboratório X',
+        dica: 'Dica: informe dosagem e quantidade de comprimidos/cápsulas.'
+      },
+      'Outros': {
+        item: 'Ex.: Produto',
+        medida: 'Ex.: Tam. / Vol. / Qtd.',
+        marca: 'Ex.: Marca ou modelo',
+        dica: 'Dica: use Item + Medida + Marca para comparação justa.'
+      }
+    };
+
+    function dadosIniciais() {
+      const hoje = new Date().toISOString().slice(0, 10);
+      return {
+        salario: 3500,
+        extras: 400,
+        faturaCartao: 850,
+        descontarFatura: false,
+        fixas: [
+          { id: 'f1', nome: 'Internet Fibra', valor: 119.90, parcelas: null },
+          { id: 'f2', nome: 'Geladeira (parcela)', valor: 250.00, parcelas: 10 }
+        ],
+        meta: {
+          nome: 'Viagem em 3 meses',
+          valorAlvo: 2400,
+          prazoMeses: 3,
+          jaGuardado: 600
+        },
+        lancamentos: [
+          {
+            id: 'l1',
+            data: hoje,
+            status: 'pesquisa',
+            setor: 'Material de Construção',
+            itemBase: 'Cimento',
+            medida: '50 kg',
+            marca: 'Votoran CP II',
+            loja: 'Loja A',
+            bairro: 'Centro',
+            preco: 36.90,
+            qualidade: 4,
+            pagamento: 'Dinheiro / Pix'
+          },
+          {
+            id: 'l2',
+            data: hoje,
+            status: 'pesquisa',
+            setor: 'Material de Construção',
+            itemBase: 'Cimento',
+            medida: '50 kg',
+            marca: 'Votoran CP II',
+            loja: 'Loja B',
+            bairro: 'Jardim Jalisco',
+            preco: 34.50,
+            qualidade: 5,
+            pagamento: 'Dinheiro / Pix'
+          },
+          {
+            id: 'l3',
+            data: hoje,
+            status: 'pesquisa',
+            setor: 'Material de Construção',
+            itemBase: 'Cimento',
+            medida: '50 kg',
+            marca: 'Votoran CP II',
+            loja: 'Loja C',
+            bairro: 'Cidade Alegria',
+            preco: 38.00,
+            qualidade: 4,
+            pagamento: 'Cartão de Crédito'
+          }
+        ]
+      };
+    }
+
+    function carregarEstado() {
+      try {
+        const salvo = localStorage.getItem(STORAGE_KEY);
+        if (salvo) return JSON.parse(salvo);
+      } catch (_) {}
+      return dadosIniciais();
+    }
+
+    let state = carregarEstado();
+
+    function salvarEstado() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function formatarMoeda(valor) {
+      return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function montarNomePadrao(itemBase, medida, marca) {
+      return [itemBase, medida, marca]
+        .map(p => String(p || '').trim())
+        .filter(Boolean)
+        .join(' • ');
+    }
+
+    function mostrarToast(msg, tipo = 'info') {
+      const toast = document.getElementById('toast');
+      const box = document.getElementById('toastBox');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastMsg');
+
+      text.textContent = msg;
+      if (tipo === 'sucesso') {
+        icon.textContent = '✅';
+        box.className = 'rounded-2xl px-4 py-3 text-sm font-medium shadow-xl border flex items-start gap-2.5 bg-emerald-950 text-emerald-100 border-emerald-700';
+      } else if (tipo === 'erro') {
+        icon.textContent = '⚠️';
+        box.className = 'rounded-2xl px-4 py-3 text-sm font-medium shadow-xl border flex items-start gap-2.5 bg-rose-950 text-rose-100 border-rose-700';
+      } else {
+        icon.textContent = 'ℹ️';
+        box.className = 'rounded-2xl px-4 py-3 text-sm font-medium shadow-xl border flex items-start gap-2.5 bg-slate-900 text-slate-100 border-slate-700';
+      }
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 4500);
+    }
+
+    function fecharToast() {
+      document.getElementById('toast').classList.add('hidden');
+    }
+
+    function abrirConfirmacao(titulo, texto, onConfirm) {
+      const modal = document.getElementById('modalConfirm');
+      document.getElementById('modalTitulo').textContent = titulo;
+      document.getElementById('modalTexto').textContent = texto;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const fechar = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('modalCancelar').onclick = fechar;
+      document.getElementById('modalConfirmar').onclick = () => {
+        fechar();
+        onConfirm();
+      };
+    }
+
+    function mudarAba(nome) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${nome}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const ativo = btn.dataset.tab === nome;
+        btn.classList.toggle('tab-active', ativo);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => mudarAba(btn.dataset.tab));
+    });
+
+    // Atualiza placeholders dinâmicos e prévia do nome padronizado
+    function atualizarPlaceholdersSetor() {
+      const setor = document.getElementById('lancSetor').value;
+      const cfg = SETOR_CONFIG[setor] || SETOR_CONFIG['Outros'];
+      document.getElementById('lancItemBase').placeholder = cfg.item;
+      document.getElementById('lancMedida').placeholder = cfg.medida;
+      document.getElementById('lancMarca').placeholder = cfg.marca;
+      document.getElementById('dicaSetor').textContent = cfg.dica;
+      atualizarPreviewNome();
+    }
+
+    function atualizarPreviewNome() {
+      const nome = montarNomePadrao(
+        document.getElementById('lancItemBase').value,
+        document.getElementById('lancMedida').value,
+        document.getElementById('lancMarca').value
+      );
+      document.getElementById('previewNomePadrao').textContent = nome || '—';
+    }
+
+    document.getElementById('lancSetor').addEventListener('change', atualizarPlaceholdersSetor);
+    ['lancItemBase', 'lancMedida', 'lancMarca'].forEach(id => {
+      document.getElementById(id).addEventListener('input', atualizarPreviewNome);
+    });
+    document.getElementById('btnLimparForm').addEventListener('click', () => {
+      setTimeout(atualizarPlaceholdersSetor, 0);
+    });
+
+    // Recurso opcional: processar texto colado do Google Lens / Câmera (suporta vários itens de uma vez)
+    let _lensItensDetectados = [];
+
+    function extrairItensEmLote(texto) {
+      const linhas = String(texto || '')
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean);
+
+      const ignorar = /^(cnpj|cpf|ie|data|hora|total|subtotal|troco|desconto|acrescimo|dinheiro|pix|cartao|cartão|credito|crédito|debito|débito|nfc-e|nfce|cupom|emissao|emissão|valor\s+aprox|tributos)/i;
+      const itens = [];
+
+      linhas.forEach(linha => {
+        if (ignorar.test(linha)) return;
+        // Procura o último valor monetário da linha (ex.: 28,90 ou R$ 8,50)
+        const matches = [...linha.matchAll(/(?:r\$\s*)?(\d{1,5}(?:\.\d{3})*,\d{2})/gi)];
+        if (!matches.length) return;
+
+        const ultimo = matches[matches.length - 1];
+        const preco = parseFloat(ultimo[1].replace(/\./g, '').replace(',', '.'));
+        if (!preco || preco <= 0) return;
+
+        let nome = linha
+          .slice(0, ultimo.index)
+          .replace(/(?:r\$\s*)$/i, '')
+          .replace(/^\d{3,}\s+/, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+
+        if (!nome || nome.length < 2) return;
+        itens.push({ nome, preco, selecionado: true });
+      });
+
+      return itens;
+    }
+
+    function renderizarLensBatch() {
+      const container = document.getElementById('lensBatchContainer');
+      const lista = document.getElementById('lensBatchLista');
+      const resumo = document.getElementById('lensBatchResumo');
+
+      if (!_lensItensDetectados.length) {
+        container.classList.add('hidden');
+        lista.innerHTML = '';
+        return;
+      }
+
+      container.classList.remove('hidden');
+      const selCount = _lensItensDetectados.filter(i => i.selecionado).length;
+      resumo.textContent = `${selCount} de ${_lensItensDetectados.length} item(ns) selecionado(s)`;
+
+      lista.innerHTML = _lensItensDetectados.map((item, idx) => `
+        <label class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200 cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" ${item.selecionado ? 'checked' : ''} onchange="toggleLensItem(${idx}, this.checked)" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span class="text-xs font-medium text-slate-800 truncate">${escapeHtml(item.nome)}</span>
+          </div>
+          <span class="text-xs font-bold text-slate-900 whitespace-nowrap">${formatarMoeda(item.preco)}</span>
+        </label>
+      `).join('');
+    }
+
+    window.toggleLensItem = (idx, checked) => {
+      if (_lensItensDetectados[idx]) {
+        _lensItensDetectados[idx].selecionado = checked;
+        renderizarLensBatch();
+      }
+    };
+
+    document.getElementById('btnProcessarLens').addEventListener('click', () => {
+      const texto = document.getElementById('inputTextoLens').value.trim();
+      if (!texto) {
+        mostrarToast('Cole primeiro o texto copiado da foto ou do Google Lens.', 'erro');
+        return;
+      }
+      const itens = extrairItensEmLote(texto);
+      if (!itens.length) {
+        // Fallback: se for apenas uma linha sem centavos formatados, usa o modo antigo
+        processarTextoVoz(texto, false);
+        return;
+      }
+      _lensItensDetectados = itens;
+      renderizarLensBatch();
+      mostrarToast(`${itens.length} item(ns) separado(s)! Revise e clique em Salvar selecionados.`, 'sucesso');
+    });
+
+    document.getElementById('btnSalvarLensBatch').addEventListener('click', () => {
+      const escolhidos = _lensItensDetectados.filter(i => i.selecionado);
+      if (!escolhidos.length) {
+        mostrarToast('Marque pelo menos 1 item para salvar.', 'erro');
+        return;
+      }
+
+      const loja = document.getElementById('lancLoja').value.trim() || 'Supermercado (via nota)';
+      const bairro = document.getElementById('lancBairro').value.trim();
+      const setor = document.getElementById('lancSetor').value;
+      const status = document.getElementById('lancStatus').value;
+      const pagamento = document.getElementById('lancPagamento').value;
+      const qualidade = Number(document.getElementById('lancQualidade').value || 4);
+      const hoje = new Date().toISOString().slice(0, 10);
+
+      escolhidos.forEach((item, i) => {
+        state.lancamentos.unshift({
+          id: 'l' + Date.now() + '_' + i,
+          data: hoje,
+          status,
+          setor,
+          itemBase: item.nome,
+          medida: '',
+          marca: '',
+          loja,
+          bairro,
+          preco: Number(item.preco),
+          qualidade,
+          pagamento
+        });
+      });
+
+      salvarEstado();
+      renderizarTudo();
+      _lensItensDetectados = [];
+      document.getElementById('inputTextoLens').value = '';
+      renderizarLensBatch();
+      mostrarToast(`${escolhidos.length} item(ns) salvo(s) de uma vez!`, 'sucesso');
+    });
+
+    document.getElementById('btnLimparLens').addEventListener('click', () => {
+      document.getElementById('inputTextoLens').value = '';
+      _lensItensDetectados = [];
+      renderizarLensBatch();
+    });
+
+    // Cálculos principais
+    function calcularResumo() {
+      const rendaTotal = Number(state.salario || 0) + Number(state.extras || 0);
+      const fixasTotal = state.fixas.reduce((acc, f) => acc + Number(f.valor || 0), 0);
+
+      let comprasTotalExibido = 0;
+      let comprasQueSaemDoSaldo = 0;
+      state.lancamentos.forEach(l => {
+        if (l.status === 'compra') {
+          const preco = Number(l.preco || 0);
+          comprasTotalExibido += preco;
+          const ignorarPorFatura = state.descontarFatura && l.pagamento === 'Cartão de Crédito';
+          if (!ignorarPorFatura) comprasQueSaemDoSaldo += preco;
+        }
+      });
+
+      const fatura = Number(state.faturaCartao || 0);
+      const descontoFatura = state.descontarFatura ? fatura : 0;
+      const sobraReal = rendaTotal - fixasTotal - comprasQueSaemDoSaldo - descontoFatura;
+      const pctCartao = rendaTotal > 0 ? (fatura / rendaTotal) * 100 : 0;
+
+      return { rendaTotal, fixasTotal, comprasTotalExibido, comprasQueSaemDoSaldo, fatura, descontoFatura, sobraReal, pctCartao };
+    }
+
+    function renderizarDashboard() {
+      const r = calcularResumo();
+
+      document.getElementById('inputSalario').value = state.salario || '';
+      document.getElementById('inputExtras').value = state.extras || '';
+      document.getElementById('inputFaturaCartao').value = state.faturaCartao || '';
+      document.getElementById('chkDescontarFatura').checked = !!state.descontarFatura;
+
+      document.getElementById('cardRendaTotal').textContent = formatarMoeda(r.rendaTotal);
+      document.getElementById('cardRendaDetalhe').textContent = `Salário ${formatarMoeda(state.salario)} + Extras ${formatarMoeda(state.extras)}`;
+
+      document.getElementById('cardFixasTotal').textContent = formatarMoeda(r.fixasTotal);
+      document.getElementById('cardFixasDetalhe').textContent = `${state.fixas.length} conta(s) cadastrada(s)`;
+
+      document.getElementById('cardComprasTotal').textContent = formatarMoeda(r.comprasTotalExibido);
+      document.getElementById('cardComprasDetalhe').textContent = state.descontarFatura
+        ? `No saldo: ${formatarMoeda(r.comprasQueSaemDoSaldo)} (Cartão via fatura)`
+        : 'Dinheiro/Pix + Cartão';
+
+      const cardSobra = document.getElementById('cardSobraReal');
+      cardSobra.textContent = formatarMoeda(r.sobraReal);
+      cardSobra.className = 'text-2xl font-extrabold mt-1 ' + (r.sobraReal >= 0 ? 'text-emerald-400' : 'text-rose-400');
+
+      // Termômetro do Cartão
+      const pctArred = Math.round(r.pctCartao);
+      const badge = document.getElementById('badgeCartaoPct');
+      const barra = document.getElementById('barraCartaoPct');
+      const txtStatus = document.getElementById('txtCartaoStatus');
+
+      badge.textContent = `${pctArred}%`;
+      barra.style.width = `${Math.min(100, Math.max(0, r.pctCartao))}%`;
+
+      if (r.fatura <= 0 || r.rendaTotal <= 0) {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+        barra.className = 'h-full bg-slate-300 rounded-full transition-all duration-300';
+        txtStatus.textContent = 'Sem fatura informada';
+        txtStatus.className = 'font-bold text-slate-500';
+      } else if (r.pctCartao <= 30) {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        barra.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+        txtStatus.textContent = `${pctArred}% — Controlado`;
+        txtStatus.className = 'font-bold text-emerald-700';
+      } else if (r.pctCartao <= 50) {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+        barra.className = 'h-full bg-amber-500 rounded-full transition-all duration-300';
+        txtStatus.textContent = `${pctArred}% — Atenção`;
+        txtStatus.className = 'font-bold text-amber-700';
+      } else {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+        barra.className = 'h-full bg-rose-500 rounded-full transition-all duration-300';
+        txtStatus.textContent = `${pctArred}% — Alerta alto`;
+        txtStatus.className = 'font-bold text-rose-700';
+      }
+
+      // Lista de fixas
+      const listaFixas = document.getElementById('listaFixas');
+      if (state.fixas.length === 0) {
+        listaFixas.innerHTML = '<p class="text-xs text-slate-400 py-4 text-center">Nenhuma despesa fixa cadastrada ainda.</p>';
+      } else {
+        listaFixas.innerHTML = state.fixas.map(f => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(f.nome)}</p>
+              <p class="text-[11px] text-slate-500">
+                ${f.parcelas ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">${f.parcelas}x</span> Parcelamento` : 'Contínua mensal'}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-900 whitespace-nowrap">${formatarMoeda(f.valor)}</span>
+              <button type="button" onclick="removerFixa('${f.id}')" class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 transition" title="Remover">✕</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Card de Meta no Dashboard
+      const m = state.meta;
+      const falta = Math.max(0, Number(m.valorAlvo) - Number(m.jaGuardado));
+      const pctMeta = m.valorAlvo > 0 ? Math.min(100, (Number(m.jaGuardado) / Number(m.valorAlvo)) * 100) : 0;
+      const necessarioMes = m.prazoMeses > 0 ? falta / m.prazoMeses : falta;
+
+      document.getElementById('dashMetaNome').textContent = m.nome;
+      document.getElementById('dashMetaResumo').textContent = `Alvo: ${formatarMoeda(m.valorAlvo)} • Guardado: ${formatarMoeda(m.jaGuardado)} • Prazo: ${m.prazoMeses} mês(es)`;
+      document.getElementById('dashMetaBarra').style.width = `${pctMeta}%`;
+
+      const statusMeta = document.getElementById('dashMetaStatus');
+      if (r.sobraReal >= necessarioMes) {
+        statusMeta.textContent = '✅ No prazo';
+        statusMeta.className = 'text-xs font-bold text-emerald-600';
+      } else {
+        statusMeta.textContent = `⚠️ Faltam ${formatarMoeda(necessarioMes - Math.max(0, r.sobraReal))}/mês`;
+        statusMeta.className = 'text-xs font-bold text-amber-600';
+      }
+    }
+
+    function renderizarRadar() {
+      const filtroSetor = document.getElementById('filtroRadarSetor').value;
+      const container = document.getElementById('radarContainer');
+
+      const itens = state.lancamentos.filter(l => filtroSetor === 'Todos' || l.setor === filtroSetor);
+      if (itens.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 text-center py-6">Nenhum registro encontrado para comparar neste setor.</p>';
+        return;
+      }
+
+      // Agrupa pelo Nome Padronizado (case-insensitive)
+      const grupos = {};
+      itens.forEach(l => {
+        const nomePadrao = montarNomePadrao(l.itemBase, l.medida, l.marca);
+        const chave = `${l.setor}||${nomePadrao.toLowerCase()}`;
+        if (!grupos[chave]) {
+          grupos[chave] = { setor: l.setor, nomePadrao, registros: [] };
+        }
+        grupos[chave].registros.push(l);
+      });
+
+      container.innerHTML = Object.values(grupos).map(g => {
+        const ordenados = [...g.registros].sort((a, b) => a.preco - b.preco);
+        const melhor = ordenados[0];
+        const pior = ordenados[ordenados.length - 1];
+        const economia = pior.preco - melhor.preco;
+
+        return `
+          <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white">
+            <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">${escapeHtml(g.setor)}</span>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-1">${escapeHtml(g.nomePadrao)}</h3>
+              </div>
+              ${ordenados.length > 1 ? `
+                <div class="text-right">
+                  <p class="text-[11px] text-slate-500">Economia na melhor opção</p>
+                  <p class="text-sm font-extrabold text-emerald-600">${formatarMoeda(economia)}</p>
+                </div>
+              ` : `<span class="text-xs text-slate-400">Cadastre em mais lojas para comparar</span>`}
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${ordenados.map((item, idx) => `
+                <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${idx === 0 && ordenados.length > 1 ? 'bg-emerald-50/60' : ''}">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-bold text-slate-900">${escapeHtml(item.loja)}</span>
+                      ${item.bairro ? `<span class="text-xs text-slate-500">(${escapeHtml(item.bairro)})</span>` : ''}
+                      ${idx === 0 && ordenados.length > 1 ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">MELHOR OPÇÃO</span>' : ''}
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">
+                      Qualidade: ${'★'.repeat(Number(item.qualidade || 4))} • ${escapeHtml(item.pagamento)} • ${item.status === 'compra' ? 'Comprado' : 'Pesquisa'}
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <span class="text-base font-extrabold text-slate-900">${formatarMoeda(item.preco)}</span>
+                    ${item.status === 'pesquisa' ? `
+                      <button type="button" onclick="confirmarCompra('${item.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition">
+                        Confirmar Compra
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderizarHistorico() {
+      const setor = document.getElementById('filtroHistSetor').value;
+      const status = document.getElementById('filtroHistStatus').value;
+      const busca = document.getElementById('filtroHistBusca').value.trim().toLowerCase();
+
+      const filtrados = state.lancamentos.filter(l => {
+        const nomePadrao = montarNomePadrao(l.itemBase, l.medida, l.marca).toLowerCase();
+        const okSetor = setor === 'Todos' || l.setor === setor;
+        const okStatus = status === 'Todos' || l.status === status;
+        const okBusca = !busca ||
+          nomePadrao.includes(busca) ||
+          String(l.loja || '').toLowerCase().includes(busca) ||
+          String(l.bairro || '').toLowerCase().includes(busca);
+        return okSetor && okStatus && okBusca;
+      });
+
+      const tbody = document.getElementById('tabelaHistorico');
+      if (filtrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Nenhum lançamento encontrado.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map(l => {
+        const nomePadrao = montarNomePadrao(l.itemBase, l.medida, l.marca);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 whitespace-nowrap text-slate-500">${l.data}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(l.setor)}</td>
+            <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(nomePadrao)}</td>
+            <td class="px-3 py-2.5">${escapeHtml(l.loja)}${l.bairro ? ` <span class="text-slate-400">• ${escapeHtml(l.bairro)}</span>` : ''}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-xs">${escapeHtml(l.pagamento)}</td>
+            <td class="px-3 py-2.5 text-right font-bold whitespace-nowrap">${formatarMoeda(l.preco)}</td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.status === 'compra' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                ${l.status === 'compra' ? 'Compra' : 'Pesquisa'}
+              </span>
+            </td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+              ${l.status === 'pesquisa' ? `<button type="button" onclick="confirmarCompra('${l.id}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">Comprar</button>` : ''}
+              <button type="button" onclick="removerLancamento('${l.id}')" class="px-2 py-1 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 text-xs font-bold">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderizarMeta() {
+      const m = state.meta;
+      document.getElementById('metaNome').value = m.nome;
+      document.getElementById('metaValor').value = m.valorAlvo;
+      document.getElementById('metaPrazo').value = m.prazoMeses;
+      document.getElementById('metaGuardado').value = m.jaGuardado;
+
+      const r = calcularResumo();
+      const falta = Math.max(0, Number(m.valorAlvo) - Number(m.jaGuardado));
+      const necessarioMes = m.prazoMeses > 0 ? falta / m.prazoMeses : falta;
+      const pct = m.valorAlvo > 0 ? Math.min(100, (Number(m.jaGuardado) / Number(m.valorAlvo)) * 100) : 0;
+
+      document.getElementById('painelMetaCalculo').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-slate-900">${escapeHtml(m.nome)}</h3>
+          <span class="px-2.5 py-1 rounded-full text-xs font-bold ${r.sobraReal >= necessarioMes ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+            ${r.sobraReal >= necessarioMes ? '✅ No prazo com a sobra atual' : '⚠️ Em alerta: sobra abaixo do necessário'}
+          </span>
+        </div>
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${pct}%;"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm pt-1">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-xs text-slate-500">Falta juntar</p>
+            <p class="text-lg font-extrabold text-slate-900">${formatarMoeda(falta)}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-xs text-slate-500">Necessário por mês</p>
+            <p class="text-lg font-extrabold text-slate-900">${formatarMoeda(necessarioMes)}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-xs text-slate-500">Sua Sobra Real hoje</p>
+            <p class="text-lg font-extrabold ${r.sobraReal >= necessarioMes ? 'text-emerald-600' : 'text-rose-600'}">${formatarMoeda(r.sobraReal)}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderizarTudo() {
+      renderizarDashboard();
+      renderizarRadar();
+      renderizarHistorico();
+      renderizarMeta();
+    }
+
+    // Ações de formulário
+    document.getElementById('formRenda').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.salario = Number(document.getElementById('inputSalario').value || 0);
+      state.extras = Number(document.getElementById('inputExtras').value || 0);
+      salvarEstado();
+      renderizarTudo();
+      mostrarToast('Renda do mês atualizada!', 'sucesso');
+    });
+
+    document.getElementById('btnSalvarFatura').addEventListener('click', () => {
+      state.faturaCartao = Number(document.getElementById('inputFaturaCartao').value || 0);
+      salvarEstado();
+      renderizarTudo();
+      mostrarToast('Fatura do cartão atualizada!', 'sucesso');
+    });
+
+    document.getElementById('chkDescontarFatura').addEventListener('change', (e) => {
+      state.descontarFatura = e.target.checked;
+      salvarEstado();
+      renderizarTudo();
+    });
+
+    document.getElementById('formFixa').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nome = document.getElementById('fixaNome').value.trim();
+      const valor = Number(document.getElementById('fixaValor').value);
+      const parcRaw = document.getElementById('fixaParcelas').value;
+      const parcelas = parcRaw ? Number(parcRaw) : null;
+      if (!nome || valor <= 0) return;
+
+      state.fixas.push({ id: 'f' + Date.now(), nome, valor, parcelas });
+      salvarEstado();
+      e.target.reset();
+      renderizarTudo();
+      mostrarToast('Despesa fixa adicionada!', 'sucesso');
+    });
+
+    window.removerFixa = (id) => {
+      state.fixas = state.fixas.filter(f => f.id !== id);
+      salvarEstado();
+      renderizarTudo();
+    };
+
+    document.getElementById('formLancamento').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const itemBase = document.getElementById('lancItemBase').value.trim();
+      if (!itemBase) return;
+
+      state.lancamentos.unshift({
+        id: 'l' + Date.now(),
+        data: new Date().toISOString().slice(0, 10),
+        status: document.getElementById('lancStatus').value,
+        setor: document.getElementById('lancSetor').value,
+        itemBase,
+        medida: document.getElementById('lancMedida').value.trim(),
+        marca: document.getElementById('lancMarca').value.trim(),
+        loja: document.getElementById('lancLoja').value.trim(),
+        bairro: document.getElementById('lancBairro').value.trim(),
+        preco: Number(document.getElementById('lancPreco').value),
+        qualidade: Number(document.getElementById('lancQualidade').value),
+        pagamento: document.getElementById('lancPagamento').value
+      });
+
+      salvarEstado();
+      e.target.reset();
+      atualizarPlaceholdersSetor();
+      renderizarTudo();
+      mostrarToast('Registro salvo no formato padronizado!', 'sucesso');
+    });
+
+    window.confirmarCompra = (id) => {
+      const item = state.lancamentos.find(l => l.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById('modalPagamento');
+      const nome = montarNomePadrao(item.itemBase, item.medida, item.marca);
+      document.getElementById('modalPagItem').textContent = `${nome} • ${item.loja} (${formatarMoeda(item.preco)})`;
+      document.getElementById('modalPagSelect').value = item.pagamento || 'Dinheiro / Pix';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const fechar = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('modalPagCancelar').onclick = fechar;
+      document.getElementById('modalPagConfirmar').onclick = () => {
+        item.pagamento = document.getElementById('modalPagSelect').value;
+        item.status = 'compra';
+        salvarEstado();
+        fechar();
+        renderizarTudo();
+        mostrarToast(`Compra confirmada (${item.pagamento}): ${nome}`, 'sucesso');
+      };
+    };
+
+    window.removerLancamento = (id) => {
+      state.lancamentos = state.lancamentos.filter(l => l.id !== id);
+      salvarEstado();
+      renderizarTudo();
+    };
+
+    document.getElementById('formMeta').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.meta = {
+        nome: document.getElementById('metaNome').value.trim(),
+        valorAlvo: Number(document.getElementById('metaValor').value),
+        prazoMeses: Number(document.getElementById('metaPrazo').value),
+        jaGuardado: Number(document.getElementById('metaGuardado').value || 0)
+      };
+      salvarEstado();
+      renderizarTudo();
+      mostrarToast('Meta atualizada com sucesso!', 'sucesso');
+    });
+
+    // Filtros
+    document.getElementById('filtroRadarSetor').addEventListener('change', renderizarRadar);
+    document.getElementById('filtroHistSetor').addEventListener('change', renderizarHistorico);
+    document.getElementById('filtroHistStatus').addEventListener('change', renderizarHistorico);
+    document.getElementById('filtroHistBusca').addEventListener('input', renderizarHistorico);
+
+    // Exportação CSV com UTF-8 BOM, separador ';', Forma de Pagamento e campos padronizados
+    function exportarCsv() {
+      const cabecalho = [
+        'Data', 'Status', 'Setor', 'Nome Padronizado', 'Item Base',
+        'Medida / Dimensao', 'Marca / Especificacao', 'Loja', 'Bairro / Unidade',
+        'Pagamento', 'Preco', 'Qualidade'
+      ];
+      const linhas = state.lancamentos.map(l => {
+        const nomePadrao = montarNomePadrao(l.itemBase, l.medida, l.marca);
+        return [
+          l.data,
+          l.status === 'compra' ? 'Compra Efetivada' : 'Pesquisa',
+          l.setor,
+          nomePadrao,
+          l.itemBase,
+          l.medida || '',
+          l.marca || '',
+          l.loja,
+          l.bairro || '',
+          l.pagamento,
+          String(Number(l.preco || 0).toFixed(2)).replace('.', ','),
+          l.qualidade
+        ].map(campo => `"${String(campo).replace(/"/g, '""')}"`).join(';');
+      });
+
+      const csv = '\uFEFF' + [cabecalho.join(';'), ...linhas].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sistemas-em-coerencia-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      mostrarToast('Backup CSV exportado com sucesso!', 'sucesso');
+    }
+
+    document.getElementById('btnExportarCsvTopo').addEventListener('click', exportarCsv);
+    document.getElementById('btnExportarCsvAba').addEventListener('click', exportarCsv);
+
+    // Limpar tudo
+    document.getElementById('btnLimparTudo').addEventListener('click', () => {
+      abrirConfirmacao(
+        'Limpar todos os dados?',
+        'Isso apagará renda, despesas fixas, fatura, lançamentos e meta salvos neste navegador.',
+        () => {
+          localStorage.removeItem(STORAGE_KEY);
+          state = {
+            salario: 0,
+            extras: 0,
+            faturaCartao: 0,
+            descontarFatura: false,
+            fixas: [],
+            meta: { nome: 'Minha Meta', valorAlvo: 1000, prazoMeses: 6, jaGuardado: 0 },
+            lancamentos: []
+          };
+          salvarEstado();
+          renderizarTudo();
+          mostrarToast('App zerado! Pronto para seus dados reais.', 'info');
+        }
+      );
+    });
+
+    // Entrada por voz (Web Speech API pt-BR)
+    let _reconhecimentoAtivo = null;
+    let _modoVozAtivo = null;
+
+    function atualizarBotoesVoz(ativo, modoFixa = false) {
+      const btnTopo = document.getElementById('btnVozTopo');
+      const btnFixa = document.getElementById('btnVozFixa');
+      if (btnTopo) {
+        const topoAtivo = ativo && !modoFixa;
+        btnTopo.innerHTML = topoAtivo
+          ? '<span>⏹️</span><span>Ouvindo... (parar)</span>'
+          : '<span>🎙️</span><span>Ditar Lançamento</span>';
+        btnTopo.classList.toggle('bg-rose-500', topoAtivo);
+        btnTopo.classList.toggle('hover:bg-rose-400', topoAtivo);
+        btnTopo.classList.toggle('text-white', topoAtivo);
+        btnTopo.classList.toggle('bg-emerald-500', !topoAtivo);
+        btnTopo.classList.toggle('hover:bg-emerald-400', !topoAtivo);
+        btnTopo.classList.toggle('text-slate-950', !topoAtivo);
+      }
+      if (btnFixa) {
+        const fixaAtiva = ativo && modoFixa;
+        btnFixa.innerHTML = fixaAtiva
+          ? '<span>⏹️</span><span>Ouvindo... (parar)</span>'
+          : '<span>🎙️</span><span>Ditar fixa</span>';
+        btnFixa.classList.toggle('bg-rose-100', fixaAtiva);
+        btnFixa.classList.toggle('text-rose-800', fixaAtiva);
+        btnFixa.classList.toggle('border-rose-300', fixaAtiva);
+        btnFixa.classList.toggle('bg-emerald-50', !fixaAtiva);
+        btnFixa.classList.toggle('text-emerald-800', !fixaAtiva);
+        btnFixa.classList.toggle('border-emerald-200', !fixaAtiva);
+      }
+    }
+
+    function processarTextoVoz(texto, modoFixa = false) {
+      const lower = String(texto || '').toLowerCase();
+      const valorMatch = lower.replace(/\./g, '').match(/(\d+(?:,\d{1,2})?)\s*(?:reais|real)?/);
+      const valor = valorMatch ? parseFloat(valorMatch[1].replace(',', '.')) : 0;
+
+      if (modoFixa || lower.includes('despesa fixa') || lower.includes('conta fixa')) {
+        const parcMatch = lower.match(/(\d+)\s*(?:parcelas|parcela|vezes|x)/);
+        const parcelas = parcMatch ? Number(parcMatch[1]) : null;
+        const nomeLimpo = texto
+          .replace(/despesa fixa|conta fixa|reais|real|\d+\s*(?:parcelas|parcela|vezes|x)/gi, '')
+          .replace(/(\d+(?:,\d{1,2})?)/g, '')
+          .trim() || 'Despesa ditada';
+
+        mudarAba('dashboard');
+        document.getElementById('fixaNome').value = nomeLimpo;
+        if (valor > 0) document.getElementById('fixaValor').value = valor.toFixed(2);
+        if (parcelas) document.getElementById('fixaParcelas').value = parcelas;
+        mostrarToast(`Ouvi: "${texto}". Confira e clique em + Add.`, 'sucesso');
+        return;
+      }
+
+      // Reconhecimento de setor, pagamento e preenchimento no formulário padronizado
+      mudarAba('pesquisa');
+      if (lower.includes('constru') || lower.includes('cimento') || lower.includes('metalon')) {
+        document.getElementById('lancSetor').value = 'Material de Construção';
+      } else if (lower.includes('sofá') || lower.includes('sofa') || lower.includes('móve')) {
+        document.getElementById('lancSetor').value = 'Móveis';
+      } else if (lower.includes('farm') || lower.includes('reméd') || lower.includes('vitamina')) {
+        document.getElementById('lancSetor').value = 'Farmácia / Saúde';
+      } else if (lower.includes('supermercado') || lower.includes('mercado') || lower.includes('arroz') || lower.includes('feijão')) {
+        document.getElementById('lancSetor').value = 'Supermercado';
+      }
+      atualizarPlaceholdersSetor();
+
+      document.getElementById('lancStatus').value = lower.includes('pesquisa') || lower.includes('cotação') ? 'pesquisa' : 'compra';
+      document.getElementById('lancPagamento').value = lower.includes('cartão') || lower.includes('cartao') || lower.includes('crédito') ? 'Cartão de Crédito' : 'Dinheiro / Pix';
+      document.getElementById('lancItemBase').value = texto;
+      if (valor > 0) document.getElementById('lancPreco').value = valor.toFixed(2);
+      atualizarPreviewNome();
+
+      mostrarToast(`Ouvi: "${texto}". Ajuste Item, Medida, Marca e Loja e clique em Salvar.`, 'sucesso');
+    }
+
+    function iniciarVoz(modoFixa = false) {
+      if (_reconhecimentoAtivo) {
+        const estavaNoMesmoModo = _modoVozAtivo === modoFixa;
+        try { _reconhecimentoAtivo.stop(); } catch (_) {}
+        _reconhecimentoAtivo = null;
+        _modoVozAtivo = null;
+        atualizarBotoesVoz(false);
+        if (estavaNoMesmoModo) return;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        mostrarToast('Navegador sem suporte a voz. Use o Google Chrome (HTTPS) ou o microfone do teclado do celular.', 'erro');
+        return;
+      }
+
+      const rec = new SpeechRecognition();
+      rec.lang = 'pt-BR';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      _reconhecimentoAtivo = rec;
+      _modoVozAtivo = modoFixa;
+      atualizarBotoesVoz(true, modoFixa);
+
+      mostrarToast(
+        modoFixa
+          ? 'Ouvindo despesa fixa... (ex.: geladeira 250 reais 10 parcelas)'
+          : 'Ouvindo lançamento... fale item, loja e valor.',
+        'info'
+      );
+
+      rec.onresult = (event) => {
+        const texto = event.results[0][0].transcript;
+        processarTextoVoz(texto, modoFixa);
+      };
+
+      rec.onerror = (event) => {
+        const code = event && event.error ? event.error : 'desconhecido';
+        let msg = 'Não consegui captar o áudio. Tente novamente.';
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          msg = 'Permissão de microfone bloqueada. No navegador, libere o microfone para este site (ou abra fora do preview, em HTTPS/Chrome).';
+        } else if (code === 'no-speech') {
+          msg = 'Nenhuma fala detectada. Fale mais perto do microfone e tente de novo.';
+        } else if (code === 'audio-capture') {
+          msg = 'Nenhum microfone encontrado ou em uso por outro app.';
+        } else if (code === 'network') {
+          msg = 'Sem conexão para reconhecer a voz. Use o microfone do teclado do celular como alternativa.';
+        }
+        mostrarToast(msg, 'erro');
+      };
+
+      rec.onend = () => {
+        _reconhecimentoAtivo = null;
+        _modoVozAtivo = null;
+        atualizarBotoesVoz(false);
+      };
+
+      try {
+        rec.start();
+      } catch (err) {
+        _reconhecimentoAtivo = null;
+        _modoVozAtivo = null;
+        atualizarBotoesVoz(false);
+        mostrarToast('Não foi possível iniciar o microfone neste ambiente. Abra o arquivo no Chrome ou use o ditado do teclado.', 'erro');
+      }
+    }
+
+    document.getElementById('btnVozTopo').addEventListener('click', () => iniciarVoz(false));
+    document.getElementById('btnVozFixa').addEventListener('click', () => iniciarVoz(true));
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Inicialização
+    atualizarPlaceholdersSetor();
+    renderizarTudo();
+  </script>
+</body>
