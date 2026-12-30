@@ -1087,16 +1087,27 @@
       const status = document.getElementById('filtroHistStatus').value;
       const busca = document.getElementById('filtroHistBusca').value.trim().toLowerCase();
 
-      const filtrados = state.lancamentos.filter(l => {
-        const nomePadrao = montarNomePadrao(l.itemBase, l.medida, l.marca).toLowerCase();
-        const okSetor = setor === 'Todos' || l.setor === setor;
-        const okStatus = status === 'Todos' || l.status === status;
-        const okBusca = !busca ||
-          nomePadrao.includes(busca) ||
-          String(l.loja || '').toLowerCase().includes(busca) ||
-          String(l.bairro || '').toLowerCase().includes(busca);
-        return okSetor && okStatus && okBusca;
-      });
+      const filtrados = state.lancamentos
+        .filter(l => {
+          const nomePadrao = montarNomePadrao(l.itemBase, l.medida, l.marca).toLowerCase();
+          const okSetor = setor === 'Todos' || l.setor === setor;
+          const okStatus = status === 'Todos' || l.status === status;
+          const okBusca = !busca ||
+            nomePadrao.includes(busca) ||
+            String(l.loja || '').toLowerCase().includes(busca) ||
+            String(l.bairro || '').toLowerCase().includes(busca);
+          return okSetor && okStatus && okBusca;
+        })
+        .sort((a, b) => {
+          // 1. Agrupa por Setor (Supermercado junto com Supermercado, etc.)
+          const cmpSetor = String(a.setor || '').localeCompare(String(b.setor || ''), 'pt-BR');
+          if (cmpSetor !== 0) return cmpSetor;
+          // 2. Dentro do setor, agrupa pelo nome do item (ex.: todos os "Arroz" juntos)
+          const cmpItem = String(a.itemBase || '').localeCompare(String(b.itemBase || ''), 'pt-BR');
+          if (cmpItem !== 0) return cmpItem;
+          // 3. Por fim, ordena da data mais recente para a mais antiga
+          return String(b.data || '').localeCompare(String(a.data || ''));
+        });
 
       const tbody = document.getElementById('tabelaHistorico');
       if (filtrados.length === 0) {
@@ -1107,11 +1118,11 @@
       tbody.innerHTML = filtrados.map(l => {
         const nomePadrao = montarNomePadrao(l.itemBase, l.medida, l.marca);
         return `
-          <tr class="hover:bg-slate-50">
+          <tr class="hover:bg-slate-50 align-middle">
             <td class="px-3 py-2.5 whitespace-nowrap text-slate-500">${l.data}</td>
-            <td class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(l.setor)}</td>
-            <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(nomePadrao)}</td>
-            <td class="px-3 py-2.5">${escapeHtml(l.loja)}${l.bairro ? ` <span class="text-slate-400">• ${escapeHtml(l.bairro)}</span>` : ''}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap font-medium text-slate-700">${escapeHtml(l.setor)}</td>
+            <td class="px-3 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(nomePadrao)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(l.loja)}${l.bairro ? ` <span class="text-slate-400">• ${escapeHtml(l.bairro)}</span>` : ''}</td>
             <td class="px-3 py-2.5 whitespace-nowrap text-xs">${escapeHtml(l.pagamento)}${Number(l.parcelas || 1) > 1 ? ` <span class="text-slate-500">(${l.parcelas}x)</span>` : ''}</td>
             <td class="px-3 py-2.5 text-right font-bold whitespace-nowrap">${formatarMoeda(l.preco)}</td>
             <td class="px-3 py-2.5 text-center whitespace-nowrap">
@@ -1440,11 +1451,37 @@
 
       document.getElementById('lancStatus').value = lower.includes('pesquisa') || lower.includes('cotação') ? 'pesquisa' : 'compra';
       document.getElementById('lancPagamento').value = lower.includes('cartão') || lower.includes('cartao') || lower.includes('crédito') ? 'Cartão de Crédito' : 'Dinheiro / Pix';
-      document.getElementById('lancItemBase').value = texto;
+
+      // Limpa o preço e palavras de pagamento/status para separar melhor Item, Medida e Marca
+      let textoProduto = String(texto || '')
+        .replace(/(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real)/gi, '')
+        .replace(/\b(?:pesquisa|cotação|cotacao|compra|cartão|cartao|crédito|credito|débito|debito|pix|dinheiro|supermercado|mercado)\b/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
+      // Procura medida/peso/volume (ex.: 1 kg, 5kg, 500 g, 2 L, 200 ml, 50x50cm, 6 m, 2000 ui, 60 cáps)
+      const medidaRegex = /(\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?)?\s*(?:kg|quilos|quilo|g|gramas|grama|mg|ml|l|litros|litro|cm|mm|m|metros|metro|un|unid|unidades|unidade|cáps|caps|ui|comprimidos|rolos|rolo|pct|pacote))\b/i;
+      const matchMedida = textoProduto.match(medidaRegex);
+
+      if (matchMedida) {
+        const medida = matchMedida[1].trim();
+        const idx = matchMedida.index;
+        const antes = textoProduto.slice(0, idx).replace(/[,;\-•]+$/, '').trim();
+        const depois = textoProduto.slice(idx + matchMedida[0].length).replace(/^[,;\-•]+/, '').trim();
+
+        document.getElementById('lancItemBase').value = antes || textoProduto;
+        document.getElementById('lancMedida').value = medida;
+        document.getElementById('lancMarca').value = depois;
+      } else {
+        document.getElementById('lancItemBase').value = textoProduto || texto;
+        document.getElementById('lancMedida').value = '';
+        document.getElementById('lancMarca').value = '';
+      }
+
       if (valor > 0) document.getElementById('lancPreco').value = valor.toFixed(2);
       atualizarPreviewNome();
 
-      mostrarToast(`Ouvi: "${texto}". Ajuste Item, Medida, Marca e Loja e clique em Salvar.`, 'sucesso');
+      mostrarToast(`Ouvi: "${texto}". Campos separados! Confira e clique em Salvar.`, 'sucesso');
     }
 
     function iniciarVoz(modoFixa = false) {
