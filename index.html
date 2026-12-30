@@ -138,6 +138,11 @@
           <option value="Cartão de Crédito">Cartão de Crédito</option>
         </select>
       </div>
+      <div id="modalPagParcelasBox" class="hidden">
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Parcelamento no Cartão (opcional)</label>
+        <input id="modalPagParcelas" type="number" min="1" max="24" value="1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <p class="text-[11px] text-slate-500 mt-1">Se parcelar (ex.: 4x), apenas o valor da parcela entra no mês.</p>
+      </div>
       <div class="flex justify-end gap-2 pt-1">
         <button id="modalPagCancelar" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
         <button id="modalPagConfirmar" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Confirmar</button>
@@ -298,7 +303,7 @@
 
         <form id="formLancamento" class="space-y-4">
           <!-- Status & Setor -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Registro</label>
               <select id="lancStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
@@ -322,6 +327,10 @@
                 <option value="Dinheiro / Pix">Dinheiro / Pix</option>
                 <option value="Cartão de Crédito">Cartão de Crédito</option>
               </select>
+            </div>
+            <div id="wrapLancParcelas">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Parcelas (ex.: 1x ou 4x)</label>
+              <input id="lancParcelas" type="number" min="1" max="24" value="1" placeholder="1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
           </div>
 
@@ -895,9 +904,11 @@
       state.lancamentos.forEach(l => {
         if (l.status === 'compra') {
           const preco = Number(l.preco || 0);
-          comprasTotalExibido += preco;
+          const parc = Math.max(1, Number(l.parcelas || 1));
+          const valorNoMes = preco / parc;
+          comprasTotalExibido += valorNoMes;
           const ignorarPorFatura = state.descontarFatura && l.pagamento === 'Cartão de Crédito';
-          if (!ignorarPorFatura) comprasQueSaemDoSaldo += preco;
+          if (!ignorarPorFatura) comprasQueSaemDoSaldo += valorNoMes;
         }
       });
 
@@ -1051,7 +1062,7 @@
                       ${idx === 0 && ordenados.length > 1 ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">MELHOR OPÇÃO</span>' : ''}
                     </div>
                     <p class="text-[11px] text-slate-500 mt-0.5">
-                      Qualidade: ${'★'.repeat(Number(item.qualidade || 4))} • ${escapeHtml(item.pagamento)} • ${item.status === 'compra' ? 'Comprado' : 'Pesquisa'}
+                      Qualidade: ${'★'.repeat(Number(item.qualidade || 4))} • ${escapeHtml(item.pagamento)}${Number(item.parcelas || 1) > 1 ? ` (${item.parcelas}x de ${formatarMoeda(item.preco / item.parcelas)})` : ''} • ${item.status === 'compra' ? 'Comprado' : 'Pesquisa'}
                     </p>
                   </div>
                   <div class="flex items-center gap-2.5">
@@ -1100,7 +1111,7 @@
             <td class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(l.setor)}</td>
             <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(nomePadrao)}</td>
             <td class="px-3 py-2.5">${escapeHtml(l.loja)}${l.bairro ? ` <span class="text-slate-400">• ${escapeHtml(l.bairro)}</span>` : ''}</td>
-            <td class="px-3 py-2.5 whitespace-nowrap text-xs">${escapeHtml(l.pagamento)}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-xs">${escapeHtml(l.pagamento)}${Number(l.parcelas || 1) > 1 ? ` <span class="text-slate-500">(${l.parcelas}x)</span>` : ''}</td>
             <td class="px-3 py-2.5 text-right font-bold whitespace-nowrap">${formatarMoeda(l.preco)}</td>
             <td class="px-3 py-2.5 text-center whitespace-nowrap">
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.status === 'compra' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
@@ -1222,7 +1233,8 @@
         bairro: document.getElementById('lancBairro').value.trim(),
         preco: Number(document.getElementById('lancPreco').value),
         qualidade: Number(document.getElementById('lancQualidade').value),
-        pagamento: document.getElementById('lancPagamento').value
+        pagamento: document.getElementById('lancPagamento').value,
+        parcelas: Math.max(1, Number(document.getElementById('lancParcelas').value || 1))
       });
 
       salvarEstado();
@@ -1238,8 +1250,20 @@
 
       const modal = document.getElementById('modalPagamento');
       const nome = montarNomePadrao(item.itemBase, item.medida, item.marca);
+      const pagSelect = document.getElementById('modalPagSelect');
+      const parcBox = document.getElementById('modalPagParcelasBox');
+      const parcInput = document.getElementById('modalPagParcelas');
+
       document.getElementById('modalPagItem').textContent = `${nome} • ${item.loja} (${formatarMoeda(item.preco)})`;
-      document.getElementById('modalPagSelect').value = item.pagamento || 'Dinheiro / Pix';
+      pagSelect.value = item.pagamento || 'Dinheiro / Pix';
+      parcInput.value = item.parcelas || 1;
+
+      const atualizarVisibilidadeParc = () => {
+        parcBox.classList.toggle('hidden', pagSelect.value !== 'Cartão de Crédito');
+      };
+      atualizarVisibilidadeParc();
+      pagSelect.onchange = atualizarVisibilidadeParc;
+
       modal.classList.remove('hidden');
       modal.classList.add('flex');
 
@@ -1250,12 +1274,14 @@
 
       document.getElementById('modalPagCancelar').onclick = fechar;
       document.getElementById('modalPagConfirmar').onclick = () => {
-        item.pagamento = document.getElementById('modalPagSelect').value;
+        item.pagamento = pagSelect.value;
+        item.parcelas = item.pagamento === 'Cartão de Crédito' ? Math.max(1, Number(parcInput.value || 1)) : 1;
         item.status = 'compra';
         salvarEstado();
         fechar();
         renderizarTudo();
-        mostrarToast(`Compra confirmada (${item.pagamento}): ${nome}`, 'sucesso');
+        const detalheParc = item.parcelas > 1 ? ` em ${item.parcelas}x de ${formatarMoeda(item.preco / item.parcelas)}` : '';
+        mostrarToast(`Compra confirmada (${item.pagamento}${detalheParc}): ${nome}`, 'sucesso');
       };
     };
 
@@ -1507,6 +1533,8 @@
       getAuth,
       GoogleAuthProvider,
       signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
@@ -1533,6 +1561,9 @@
     const btnLoginSair = document.getElementById('btnLoginSair');
     const btnSairTopo = document.getElementById('btnSairTopo');
     const loginMsgErro = document.getElementById('loginMsgErro');
+
+    // Finaliza o login caso o usuário tenha voltado de um redirecionamento no celular
+    getRedirectResult(auth).catch(() => {});
 
     function mostrarErroLogin(texto) {
       loginMsgErro.textContent = texto;
@@ -1570,8 +1601,16 @@
       try {
         await signInWithPopup(auth, provider);
       } catch (err) {
+        const codigo = err && err.code ? err.code : '';
+        if (codigo === 'auth/popup-blocked' || codigo === 'auth/operation-not-supported-in-this-environment') {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (_) {}
+        }
         mostrarErroLogin(
-          'Não foi possível abrir o login do Google aqui. Abra pelo link HTTPS do GitHub Pages no Google Chrome.'
+          `Não foi possível abrir o login do Google (${codigo || 'erro desconhecido'}). ` +
+          `Abra o link https://jgkato2021-ship-it.github.io/sistemas-em-coerencia/ direto no Google Chrome.`
         );
       }
     });
@@ -1586,4 +1625,3 @@
     btnSairTopo.addEventListener('click', fazerLogout);
   </script>
 </body>
-
